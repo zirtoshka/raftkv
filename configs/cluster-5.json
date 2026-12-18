@@ -1,0 +1,17 @@
+{
+  "cluster_id": "raftkv-demo-5",
+  "members": [
+    {"id": "node-1", "listen_address": "127.0.0.1:8081", "rpc_url": "http://127.0.0.1:8081"},
+    {"id": "node-2", "listen_address": "127.0.0.1:8082", "rpc_url": "http://127.0.0.1:8082"},
+    {"id": "node-3", "listen_address": "127.0.0.1:8083", "rpc_url": "http://127.0.0.1:8083"},
+    {"id": "node-4", "listen_address": "127.0.0.1:8084", "rpc_url": "http://127.0.0.1:8084"},
+    {"id": "node-5", "listen_address": "127.0.0.1:8085", "rpc_url": "http://127.0.0.1:8085"}
+  ],
+  "timing": {
+    "heartbeat_interval": "100ms",
+    "election_timeout_min": "350ms",
+    "election_timeout_max": "700ms",
+    "rpc_timeout": "200ms",
+    "client_timeout": "2s"
+  }
+}
