@@ -1,0 +1,9 @@
+*
+!go.mod
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!web/
+!web/**
+**/.DS_Store

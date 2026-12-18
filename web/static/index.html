@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>RaftKV — панель кластера</title>
+  <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#overview"><img src="/assets/mark.svg" width="34" height="34" alt=""><span>Raft<span class="brand-accent">KV</span></span></a>
+      <nav aria-label="Разделы панели">
+        <a href="#overview">Обзор</a><a href="#topology">Топология</a><a href="#journal">Журналы</a>
+        <a href="#operations">KV-операции</a><a href="#fault-injection">Отказы</a><a href="#timeline">События</a>
+      </nav>
+      <div class="header-controls">
+        <span class="live" id="live-status"><span class="dot"></span><span id="live-label">Подключение</span></span>
+        <button id="export" class="button secondary" type="button" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+          Экспорт JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="overview" aria-labelledby="overview-title">
+      <div class="overview-heading">
+        <div><h1 id="overview-title">Панель кластера</h1><p id="cluster-caption">Подключение к Gateway…</p></div>
+        <div class="observation">
+          <time id="observed-time">—</time>
+          <button id="toggle-live" class="button quiet" type="button" aria-pressed="false">Пауза опроса</button>
+        </div>
+      </div>
+      <div id="metrics" class="metrics" aria-label="Обзор кластера">
+        <article class="metric"><span>Размер кластера</span><strong id="metric-size">—</strong><small>Статический состав</small></article>
+        <article class="metric"><span>Отвечают Gateway</span><strong id="metric-online">—</strong><small>Доступность HTTP</small></article>
+        <article class="metric"><span>Необходимый кворум</span><strong id="metric-quorum">—</strong><small>Большинство состава</small></article>
+        <article class="metric leader-metric"><span>Наблюдаемый лидер</span><strong id="metric-leader">—</strong><small id="metric-leader-note">По ответам узлов</small></article>
+        <article class="metric"><span>Термы узлов</span><strong id="metric-terms">—</strong><small id="metric-elections">Попытки выборов —</small></article>
+        <article class="metric consensus-metric"><span>Согласованные операции</span><strong id="metric-consensus">Не проверены</strong><small id="metric-consensus-note">Проверяются через журнал</small></article>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <section id="topology" class="panel topology" aria-labelledby="topology-title">
+        <div class="panel-heading">
+          <div><h2 id="topology-title">Топология кластера</h2><p id="topology-note">Связи показывают правила моделирования Raft RPC.</p></div>
+          <button id="check-quorum" class="button secondary" type="button" disabled>Проверить кворум</button>
+        </div>
+        <div id="topology-canvas" class="topology-canvas">
+          <svg id="links" viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label="Связи Raft RPC">
+            <defs>
+              <marker id="blocked-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#b93b53"/></marker>
+            </defs>
+            <g id="link-lines"></g>
+          </svg>
+          <div id="topology-nodes" class="topology-nodes"><p class="empty waiting">Ожидание снимка кластера</p></div>
+        </div>
+        <div class="legend">
+          <span class="leader"><i></i>Leader</span><span class="follower"><i></i>Follower</span>
+          <span class="candidate"><i></i>Candidate</span><span class="unreachable"><i></i>Unreachable</span>
+          <span class="legend-blocked"><i></i>Блокировка</span>
+        </div>
+      </section>
+
+      <section id="operations" class="panel operations" aria-labelledby="operations-title">
+        <div class="panel-heading"><div><h2 id="operations-title">KV-операции</h2><p>Запросы через Gateway или к выбранному узлу.</p></div></div>
+        <form id="kv-form">
+          <label>Адресат<select id="kv-target"><option value="">Gateway (автоматический выбор лидера)</option></select></label>
+          <p id="target-info" class="target-info">Gateway ищет лидера и повторяет запрос при смене лидера.</p>
+          <fieldset class="segmented" aria-label="Метод запроса">
+            <label><input type="radio" name="method" value="PUT" checked><span>PUT</span></label>
+            <label><input type="radio" name="method" value="GET"><span>GET</span></label>
+            <label><input type="radio" name="method" value="DELETE"><span>DELETE</span></label>
+          </fieldset>
+          <div class="fields">
+            <label>Ключ<input id="kv-key" name="key" placeholder="Например, signal" maxlength="1024" required autocomplete="off"></label>
+            <label id="value-field">Значение<input id="kv-value" name="value" placeholder="Например, ready" autocomplete="off"></label>
+          </div>
+          <div class="operation-actions">
+            <button type="submit" class="button primary" id="execute">Выполнить <span aria-hidden="true">→</span></button>
+            <button type="button" class="button quiet" id="retry-operation" disabled>Повторить KV с тем же ID</button>
+            <button type="button" class="button secondary" id="local-read" disabled>Локальные данные узла</button>
+          </div>
+        </form>
+        <div id="kv-result" class="result" aria-live="polite">
+          <div class="result-heading"><span id="result-status">Ожидание запроса</span><span id="result-latency"></span></div>
+          <pre id="result-body">Результат операции появится здесь.</pre>
+          <dl><dt>Адресат</dt><dd id="result-target">—</dd><dt>Запрос</dt><dd id="result-request">—</dd><dt>Request ID</dt><dd id="result-id">—</dd><dt id="result-node-label">Узел</dt><dd id="result-node">—</dd></dl>
+        </div>
+      </section>
+
+      <section id="journal" class="panel journal" aria-labelledby="journal-title">
+        <div class="panel-heading">
+          <div><h2 id="journal-title">Реплицируемый журнал</h2><p>Записи выровнены по индексу. Цвет обозначает терм.</p></div>
+          <label class="inline-label" for="log-window">Окно
+            <select id="log-window"><option value="12">12 записей</option><option value="24">24 записи</option><option value="64">64 записи</option></select>
+          </label>
+        </div>
+        <div id="log-grid" class="log-viewport"><p class="empty">Ожидание журнала</p></div>
+        <div class="legend journal-legend"><span><i class="icon-applied"></i>Применена</span><span><i class="icon-committed"></i>Подтверждена</span><span><i class="icon-pending"></i>Ожидает кворума</span><span><i class="icon-conflict"></i>Конфликт</span></div>
+      </section>
+
+      <section id="timeline" class="panel timeline" aria-labelledby="timeline-title">
+        <div class="panel-heading"><div><h2 id="timeline-title">Лента событий</h2><p>Raft и наблюдения Gateway.</p></div><span class="count" id="event-count">0</span></div>
+        <ol id="event-list" class="event-list"><li class="empty">Ожидание событий</li></ol>
+      </section>
+
+      <section id="fault-injection" class="panel faults" aria-labelledby="fault-title">
+        <div class="panel-heading"><div><h2 id="fault-title">Моделирование отказов</h2><p id="demo-mode">Ожидание состояния demo mode</p></div></div>
+        <fieldset id="fault-controls" disabled>
+          <div class="presets">
+            <button type="button" class="button secondary" id="preset-split" data-preset="split">Партиция 2 + 3</button>
+            <button type="button" class="button secondary" data-preset="isolate">Изолировать лидера</button>
+            <button type="button" class="button secondary" data-preset="no-majority">Разделить без большинства</button>
+          </div>
+          <form id="partition-form" class="control-row">
+            <label>Группы через |<input id="partition-groups" placeholder="node-1 | node-2,node-3" required></label>
+            <button type="submit" class="button secondary">Разделить</button>
+          </form>
+          <form id="link-form">
+            <div class="fields fault-fields">
+              <label>Отправитель<select id="fault-from"></select></label><label>Получатель<select id="fault-to"></select></label>
+              <label>Задержка, мс<input id="fault-delay" type="number" min="0" max="60000" value="0" required></label>
+              <label>Потери, %<input id="fault-drop" type="number" min="0" max="100" step="0.1" value="0" required></label>
+            </div>
+            <div class="link-options"><label><input id="fault-blocked" type="checkbox">Блокировать</label><label><input id="fault-both" type="checkbox" checked>В обе стороны</label></div>
+            <div class="operation-actions"><button type="submit" class="button primary">Применить правило</button><button type="button" class="button secondary" id="reset-faults">Снять все правила</button></div>
+          </form>
+        </fieldset>
+        <p id="fault-feedback" class="feedback" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

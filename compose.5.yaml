@@ -1,0 +1,59 @@
+name: raftkv5
+
+x-common: &common
+  image: ${RAFTKV_IMAGE:-raftkv:local}
+  build: .
+  networks: [raft]
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+    interval: 3s
+    timeout: 2s
+    retries: 4
+    start_period: 3s
+  stop_grace_period: 8s
+
+x-node: &node
+  <<: *common
+  entrypoint: ["/usr/local/bin/raftkv-node", "-config", "/etc/raftkv/cluster.json", "-data-dir", "/data/raft", "-demo=${RAFTKV_DEMO:-false}"]
+
+services:
+  node-1:
+    <<: *node
+    command: ["-id", "node-1"]
+    ports: ["127.0.0.1:9081:8080"]
+    volumes: ["./configs/docker-5.json:/etc/raftkv/cluster.json:ro", "node-1-data:/data"]
+  node-2:
+    <<: *node
+    command: ["-id", "node-2"]
+    ports: ["127.0.0.1:9082:8080"]
+    volumes: ["./configs/docker-5.json:/etc/raftkv/cluster.json:ro", "node-2-data:/data"]
+  node-3:
+    <<: *node
+    command: ["-id", "node-3"]
+    ports: ["127.0.0.1:9083:8080"]
+    volumes: ["./configs/docker-5.json:/etc/raftkv/cluster.json:ro", "node-3-data:/data"]
+  node-4:
+    <<: *node
+    command: ["-id", "node-4"]
+    ports: ["127.0.0.1:9084:8080"]
+    volumes: ["./configs/docker-5.json:/etc/raftkv/cluster.json:ro", "node-4-data:/data"]
+  node-5:
+    <<: *node
+    command: ["-id", "node-5"]
+    ports: ["127.0.0.1:9085:8080"]
+    volumes: ["./configs/docker-5.json:/etc/raftkv/cluster.json:ro", "node-5-data:/data"]
+  gateway:
+    <<: *common
+    entrypoint: ["/usr/local/bin/raftkv-gateway", "-config", "/etc/raftkv/cluster.json", "-demo=${RAFTKV_DEMO:-false}"]
+    ports: ["127.0.0.1:9080:8080"]
+    volumes: ["./configs/docker-5.json:/etc/raftkv/cluster.json:ro"]
+
+networks:
+  raft:
+
+volumes:
+  node-1-data:
+  node-2-data:
+  node-3-data:
+  node-4-data:
+  node-5-data:
